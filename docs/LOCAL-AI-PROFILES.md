@@ -100,14 +100,14 @@ Primary sources:
 ## Bonsai 2.5 PTQ1_0 agent profile (`bonsai25-ptq1`)
 
 The official Prism ML Bonsai 2.5 27B in the dense `PTQ1_0` packing, as the
-`*-mtp.gguf` build with the built-in MTP head, plus the Q8_0 vision projector
-(6,232,818,944 and 629,246,976 bytes). Both files come from
+`*-mtp.gguf` build with the built-in MTP head, plus the unquantized BF16 vision
+projector (6,232,818,944 and 931,145,856 bytes). Both files come from
 `prism-ml/Ternary-Bonsai-2.5-27B-GGUF`, pinned to revision
 `28a7093cc25bc151cc2b284c5570f12ce343fdcf`. This is not a community bundle.
 
 ```bash
 aibox prepare                      # rebuilds the HIP engine once for the newer Prism source
-aibox fetch bonsai25-ptq1          # explicit ~6.9 GB download, SHA256 verified
+aibox fetch bonsai25-ptq1          # explicit ~7.2 GB download, SHA256 verified
 aibox stop
 aibox ui --profile bonsai25-ptq1
 ```
@@ -121,7 +121,7 @@ It requests the configuration of the published 16 GB agent test:
 | Reasoning effort / budget | `xhigh` / 16384 |
 | Speculation | `draft-mtp`, up to 3 proposed tokens, minimum probability 0.1 |
 | Sampling | temperature 1.0, top-p 0.95, top-k 20, min-p 0 (model card, thinking mode) |
-| Vision projector | on the CPU (`--no-mmproj-offload`): image encoding is slower, VRAM stays free for the 128K context |
+| Vision projector | BF16 original, on the CPU (`--no-mmproj-offload`), at least 1024 image tokens, no upper cap: slower image encoding, full image quality, VRAM stays free for the 128K context |
 
 These per-profile values live in the `server` block of `pkgs/aibox/profiles.json`.
 `my.features.local-ai.contextSize` now defaults to `null`, which keeps each

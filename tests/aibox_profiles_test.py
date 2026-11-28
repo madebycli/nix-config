@@ -72,6 +72,10 @@ class Profiles(unittest.TestCase):
         self.assertIn("--mmproj", args)
         self.assertIn("--no-mmproj-offload", args)
         self.assertNotIn("--no-mmproj-offload", aibox.llama_server_args(self.cfg, "bonsai25-ptq1", vision=False))
+        self.assertEqual(args[args.index("--image-min-tokens") + 1], "1024")
+        self.assertEqual(args[args.index("--mmproj") + 1], "/models/Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf")
+        self.assertNotIn("--image-min-tokens", aibox.llama_server_args(self.cfg, "bonsai25-ptq1", vision=False))
+        self.assertNotIn("--image-max-tokens", args)
         (self.models / "bonsai27-pq2").mkdir()
         self.assertNotIn("--no-mmproj-offload", aibox.llama_server_args(self.cfg, "bonsai27-pq2"))
         # An explicit Nix contextSize still wins; None (the Nix default) keeps the profile's value.
