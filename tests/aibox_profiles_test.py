@@ -44,8 +44,10 @@ class Profiles(unittest.TestCase):
             (directory / item["name"]).write_bytes(content)
         return {name: {"name": "fixture", "provenance": "fixture source", "files": files}}
 
-    def test_both_profiles_force_q8_target_and_draft_cache_mtp2_and_explicit_context(self):
-        for name in aibox.profiles():
+    def test_original_profiles_force_q8_target_and_draft_cache_mtp2_and_explicit_context(self):
+        for name, entry in aibox.profiles().items():
+            if "server" in entry:
+                continue
             (self.models / name).mkdir()
             args = aibox.llama_server_args(self.cfg, name)
             for flag, value in (("--cache-type-k", "q8_0"), ("--cache-type-v", "q8_0"),
@@ -56,6 +58,30 @@ class Profiles(unittest.TestCase):
                 self.assertEqual(args[args.index(flag) + 1], value)
             self.assertIn("--mmproj", args)
             self.assertNotIn("--mmproj", aibox.llama_server_args(self.cfg, name, vision=False))
+
+    def test_bonsai25_ptq1_uses_the_measured_agent_configuration(self):
+        (self.models / "bonsai25-ptq1").mkdir()
+        args = aibox.llama_server_args(self.cfg, "bonsai25-ptq1")
+        for flag, value in (("--ctx-size", "131072"), ("--cache-type-k", "q8_0"), ("--cache-type-v", "q8_0"),
+                            ("--spec-draft-type-k", "q8_0"), ("--spec-draft-type-v", "q8_0"),
+                            ("--spec-type", "draft-mtp"), ("--spec-draft-n-max", "3"),
+                            ("--spec-draft-p-min", "0.1"), ("--reasoning-effort", "xhigh"),
+                            ("--reasoning-budget", "16384"), ("--min-p", "0"),
+                            ("--device", "ROCm0"), ("--fit", "off"), ("--parallel", "1")):
+            self.assertEqual(args[args.index(flag) + 1], value, flag)
+        self.assertIn("--mmproj", args)
+        # An explicit Nix contextSize still wins; None (the Nix default) keeps the profile's value.
+        self.assertEqual(aibox.llama_server_args({**self.cfg, "contextSize": 65536}, "bonsai25-ptq1")
+                         [args.index("--ctx-size") + 1], "65536")
+        self.assertEqual(aibox.llama_server_args({**self.cfg, "contextSize": None}, "bonsai25-ptq1")
+                         [args.index("--ctx-size") + 1], "131072")
+        entry = aibox.profiles()["bonsai25-ptq1"]
+        self.assertNotIn("community", entry["provenance"].lower())
+        self.assertTrue(entry["files"][0]["name"].endswith("-mtp.gguf"))
+
+    def test_unknown_server_setting_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Unknown server settings"):
+            aibox.server_settings({"server": {"batchSize": 1}})
 
     def test_context_override_is_explicit_and_invalid_values_rejected(self):
         self.fixture()
@@ -68,7 +94,7 @@ class Profiles(unittest.TestCase):
 
     def test_manifest_has_immutable_revisions_hashes_and_distinct_projectors(self):
         entries = aibox.profiles()
-        self.assertEqual(set(entries), {"qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2"})
+        self.assertEqual(set(entries), {"qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2", "bonsai25-ptq1"})
         for entry in entries.values():
             self.assertEqual({x["role"] for x in entry["files"]}, {"model", "projector"})
             for item in entry["files"]:

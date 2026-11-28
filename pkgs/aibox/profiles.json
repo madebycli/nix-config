@@ -64,5 +64,35 @@
         "sha256": "023c9b484ba6c2c22dd64623cfe286dd4a888170e68bfad6745957e4bd045c8f"
       }
     ]
+  },
+  "bonsai25-ptq1": {
+    "name": "Ternary Bonsai 2.5 27B PTQ1_0 with built-in MTP head",
+    "provenance": "Official Prism ML release (prism-ml/Ternary-Bonsai-2.5-27B-GGUF); the *-mtp file carries the built-in multi-token-prediction head, the Q8_0 projector is Prism ML's",
+    "server": {
+      "contextSize": 131072,
+      "specDraftNMax": 3,
+      "specDraftPMin": 0.1,
+      "minP": 0,
+      "reasoningEffort": "xhigh",
+      "reasoningBudget": 16384
+    },
+    "files": [
+      {
+        "role": "model",
+        "repo": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+        "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+        "name": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+        "size": 6232818944,
+        "sha256": "e0fc5f3d47b9c926d52677d303b19df356a2376614b3e1cb9973865fc04ca431"
+      },
+      {
+        "role": "projector",
+        "repo": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+        "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+        "name": "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf",
+        "size": 629246976,
+        "sha256": "6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903"
+      }
+    ]
   }
 }

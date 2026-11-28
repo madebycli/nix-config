@@ -7,14 +7,14 @@ in
   options.my.features.local-ai = {
     enable = lib.mkEnableOption "on-demand rootless llama.cpp/Strata HIP and workspace coding containers, without models";
     defaultProfile = lib.mkOption {
-      type = lib.types.enum [ "qwen27-iq4xs" "qwen27-iq3" "bonsai27-pq2" ];
+      type = lib.types.enum [ "qwen27-iq4xs" "qwen27-iq3" "bonsai27-pq2" "bonsai25-ptq1" ];
       default = "qwen27-iq4xs";
       description = "Pinned model selected by aibox start/ui/fetch. Models are downloaded only by explicit fetch.";
     };
     contextSize = lib.mkOption {
-      type = lib.types.ints.between 2048 262144;
-      default = 16384;
-      description = "Explicit context per single inference slot. K/V caches are q8_0; MTP max draft depth is 2. Allocation failure does not reduce context or offload weights automatically.";
+      type = lib.types.nullOr (lib.types.ints.between 2048 262144);
+      default = null;
+      description = "Explicit context per single inference slot. Null uses the profile's own default (16384; 131072 for bonsai25-ptq1). K/V caches are q8_0; MTP max draft depth is 2 (3 for bonsai25-ptq1). Allocation failure does not reduce context or offload weights automatically.";
     };
     longContext = lib.mkOption {
       description = ''

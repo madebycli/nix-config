@@ -2,7 +2,7 @@
 # Runtime/UI only: model acquisition is a separate, explicit aibox fetch action.
 ARG BASE=docker.io/rocm/dev-ubuntu-24.04:7.2.3-complete
 FROM docker.io/library/node:24.19.0-bookworm-slim AS frontend
-ARG LLAMA_REV=a15369706017f177cae8aa40b6b8592259a48806
+ARG LLAMA_REV=f70247610e588c7f843349f769c9a6fe7f683695
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=secret,id=proxy_ca \
     if [ -r /run/secrets/proxy_ca ]; then export GIT_SSL_CAINFO=/run/secrets/proxy_ca; fi; \

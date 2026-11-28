@@ -527,11 +527,32 @@ def longcontext_plan(cfg, name, settings, *, vision=True):
     return plan, problems
 
 
-def llama_server_args(cfg, name, *, vision=True):
-    _, files = profile_files(cfg, name, verify=False, vision=vision)
-    context = cfg.get("contextSize", 16384)
+def server_settings(entry):
+    """Per-profile server settings with the defaults of the original profiles."""
+    custom = entry.get("server", {})
+    unknown = set(custom) - {"contextSize", "specDraftNMax", "specDraftPMin", "minP",
+                             "reasoningEffort", "reasoningBudget"}
+    if unknown:
+        raise ValueError(f"Unknown server settings in profile: {', '.join(sorted(unknown))}")
+    return {"contextSize": 16384, "specDraftNMax": 2, "specDraftPMin": 0, "minP": 0.05,
+            "reasoningEffort": None, "reasoningBudget": None, **custom}
+
+
+def context_size(cfg, entry):
+    """An explicit Nix contextSize wins; otherwise the profile's own default applies."""
+    context = cfg.get("contextSize")
+    if context is None:
+        context = server_settings(entry)["contextSize"]
     if type(context) is not int or not 2048 <= context <= 262144:
         raise ValueError("contextSize must be an integer between 2048 and 262144")
+    return context
+
+
+def llama_server_args(cfg, name, *, vision=True):
+    _, files = profile_files(cfg, name, verify=False, vision=vision)
+    _, entry = profile(cfg, name)
+    server = server_settings(entry)
+    context = context_size(cfg, entry)
     dtype = cfg.get("kvCacheType") or "q8_0"
     if dtype not in ("q8_0", "k8v4", "q4_0"):
         raise ValueError("kvCacheType must be q8_0 (default), k8v4 or q4_0; it is never changed automatically")
@@ -541,12 +562,16 @@ def llama_server_args(cfg, name, *, vision=True):
             "--parallel", "1", "--batch-size", "256", "--ubatch-size", "128",
             "--device", "ROCm0", "--gpu-layers", "999", "--fit", "off",
             "--flash-attn", "on", "--cache-type-k", kv[0], "--cache-type-v", kv[1],
-            "--spec-type", "draft-mtp", "--spec-draft-n-max", "2",
-            "--spec-draft-n-min", "0", "--spec-draft-p-min", "0",
+            "--spec-type", "draft-mtp", "--spec-draft-n-max", str(server["specDraftNMax"]),
+            "--spec-draft-n-min", "0", "--spec-draft-p-min", str(server["specDraftPMin"]),
             "--spec-draft-device", "ROCm0", "--spec-draft-ngl", "999",
             "--spec-draft-type-k", kv[2], "--spec-draft-type-v", kv[2],
             "--load-mode", "none", "--jinja", "--temp", "1.0",
-            "--top-p", "0.95", "--top-k", "20", "--min-p", "0.05"]
+            "--top-p", "0.95", "--top-k", "20", "--min-p", str(server["minP"])]
+    if server["reasoningEffort"]:
+        args += ["--reasoning-effort", server["reasoningEffort"]]
+    if server["reasoningBudget"] is not None:
+        args += ["--reasoning-budget", str(server["reasoningBudget"])]
     if vision:
         args += ["--mmproj", f"/models/{files['projector']['name']}"]
     return args
@@ -658,9 +683,14 @@ def start_llama(cfg, name=None, *, port=None, no_open=True, vision=True, long_co
         wait_for_kvmem()
         print("Server healthy; MTP sampler active. Run the probe to verify retrieval, tools, vision and speed.")
     else:
-        print(f"Loading {entry['name']}; context={cfg.get('contextSize', 16384)}, K/V=q8_0, MTP max=2.", flush=True)
+        server = server_settings(entry)
+        print(f"Loading {entry['name']}; context={context_size(cfg, entry)}, K/V=q8_0, "
+              f"MTP max={server['specDraftNMax']}.", flush=True)
         if name == "qwen27-iq4xs":
             print("RX 6800: IQ4_XS + vision + MTP may exceed VRAM. No automatic CPU offload/context reduction.", flush=True)
+        if name == "bonsai25-ptq1":
+            print("Reference: 13.4 GiB on an RTX 5080 (CUDA, Windows). ROCm on the RX 6800 is unmeasured; "
+                  "check aibox status. No automatic CPU offload/context reduction.", flush=True)
         wait_for_llama()
         print("Server healthy; draft-mtp initialized. Acceptance/speed must be measured with real requests.")
     if port is not None:
@@ -924,7 +954,7 @@ def main():
     sub.add_parser("prepare-ui", help="Build legacy Strata manager on its prepared HIP image, no models")
     p = sub.add_parser("ui", help="Start selected model and open llama.cpp chat UI on localhost")
     p.add_argument("--strata", action="store_true", help="Open legacy Strata manager instead")
-    p.add_argument("--profile", choices=("qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2"))
+    p.add_argument("--profile", choices=("qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2", "bonsai25-ptq1"))
     p.add_argument("--text-only", action="store_true", help="Explicitly omit the vision projector")
     p.add_argument("--long-context", choices=("lc64", "lc128", "lc256", "lc512", "lc256-iq3", "lc256-bonsai"),
                    help="Optional KVMem mode (model pinned by preset); omitted = unchanged 16K Prism path")
@@ -933,13 +963,13 @@ def main():
     p.add_argument("--no-open", action="store_true", help="Print the address without launching a browser")
     p = sub.add_parser("start", help="Start a pinned model on the private network")
     p.add_argument("--strata", action="store_true")
-    p.add_argument("--profile", choices=("qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2"))
+    p.add_argument("--profile", choices=("qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2", "bonsai25-ptq1"))
     p.add_argument("--text-only", action="store_true")
     p.add_argument("--long-context", choices=("lc64", "lc128", "lc256", "lc512", "lc256-iq3", "lc256-bonsai"))
     p.add_argument("--allow-experimental", action="store_true")
     p = sub.add_parser("plan", help="Print the memory plan and checks for a long-context preset; starts nothing")
     p.add_argument("preset", choices=("lc64", "lc128", "lc256", "lc512", "lc256-iq3", "lc256-bonsai"))
-    p.add_argument("--profile", choices=("qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2"))
+    p.add_argument("--profile", choices=("qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2", "bonsai25-ptq1"))
     p.add_argument("--text-only", action="store_true")
     for name in ("stop", "status", "logs"):
         sub.add_parser(name)
@@ -993,7 +1023,7 @@ def main():
     elif args.action == "prepare-ui":
         prepare_ui(cfg)
     elif args.action == "models":
-        print(json.dumps({"selected": profile(cfg)[0], "context": cfg.get("contextSize", 16384),
+        print(json.dumps({"selected": profile(cfg)[0], "context": context_size(cfg, profile(cfg)[1]),
                           "kv_k": "q8_0", "kv_v": "q8_0", "mtp_max": 2, "profiles": profiles(),
                           "long_context_presets": longcontext_presets()}, indent=2))
     elif args.action == "fetch":

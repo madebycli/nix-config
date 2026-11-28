@@ -82,16 +82,56 @@ vision behavior; those require real inference tests on the target GPU.
 - The official plain Bonsai files have no MTP head. They are deliberately not
   substituted for this MTP-required profile. PQ2_0 needs Prism's Hadamard-aware
   runtime; do not replace it with an arbitrary stock llama.cpp binary.
-- Runtime source is pinned to Prism `a15369706017f177cae8aa40b6b8592259a48806`
-  (`prism-b10828-a153697`). That source contains the Bonsai MTP embedding inverse
-  Hadamard path. RX 6800 GPU correctness and throughput are still acceptance
-  requirements, not inferred from builds or NVIDIA measurements.
+- Runtime source is pinned to the newest Prism release, `f70247610e588c7f843349f769c9a6fe7f683695`
+  (`prism-b12232-f702476`). It contains the Bonsai MTP embedding inverse Hadamard
+  path and the Bonsai 2.5 `PTQ1_0` kernels. All server flags used here and the
+  MTP guard patch point were checked against this source. RX 6800 GPU
+  correctness and throughput are still acceptance requirements, not inferred from
+  builds or NVIDIA measurements. To update, change `LLAMA_REV` in
+  `pkgs/aibox/LlamaContainerfile`; the guard patch refuses to build if its
+  anchor has moved.
 
 Primary sources:
 [Qwen quantization and embedded MTP](https://huggingface.co/bartowski/Qwen3.8-27B-GGUF),
 [Bonsai MTP bundle and limitations](https://huggingface.co/ProCreations/Ternary-Bonsai-2-27B-MTP),
 [official Bonsai/projector](https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf),
-[pinned runtime](https://github.com/PrismML-Eng/llama.cpp/tree/a15369706017f177cae8aa40b6b8592259a48806).
+[pinned runtime](https://github.com/PrismML-Eng/llama.cpp/tree/f70247610e588c7f843349f769c9a6fe7f683695).
+
+## Bonsai 2.5 PTQ1_0 agent profile (`bonsai25-ptq1`)
+
+The official Prism ML Bonsai 2.5 27B in the dense `PTQ1_0` packing, as the
+`*-mtp.gguf` build with the built-in MTP head, plus the Q8_0 vision projector
+(6,232,818,944 and 629,246,976 bytes). Both files come from
+`prism-ml/Ternary-Bonsai-2.5-27B-GGUF`, pinned to revision
+`28a7093cc25bc151cc2b284c5570f12ce343fdcf`. This is not a community bundle.
+
+```bash
+aibox prepare                      # rebuilds the HIP engine once for the newer Prism source
+aibox fetch bonsai25-ptq1          # explicit ~6.9 GB download, SHA256 verified
+aibox stop
+aibox ui --profile bonsai25-ptq1
+```
+
+It requests the configuration of the published 16 GB agent test:
+
+| Setting | Value |
+|---|---|
+| Context per slot | 131072 (`-c 131072`) |
+| Target and draft KV K / V | q8_0 / q8_0 |
+| Reasoning effort / budget | `xhigh` / 16384 |
+| Speculation | `draft-mtp`, up to 3 proposed tokens, minimum probability 0.1 |
+| Sampling | temperature 1.0, top-p 0.95, top-k 20, min-p 0 (model card, thinking mode) |
+
+These per-profile values live in the `server` block of `pkgs/aibox/profiles.json`.
+`my.features.local-ai.contextSize` now defaults to `null`, which keeps each
+profile's own context (16384 for the other profiles). Setting a number overrides
+it for every profile. A profile with `server` settings never falls back silently.
+
+The published test measured 13.4 GiB in use on an RTX 5080 with CUDA under Windows,
+three runs of 100 out of 100 points in 11 to 14 minutes. **The RX 6800 with HIP is
+a different backend: memory use, speed and correctness are unmeasured here.** If
+128K does not fit, the server reports the allocation error; set a smaller
+`contextSize` yourself instead of expecting an automatic reduction.
 
 ## Optional Bonsai KVMem 256K mode
 
