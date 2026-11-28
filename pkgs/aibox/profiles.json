@@ -74,7 +74,8 @@
       "specDraftPMin": 0.1,
       "minP": 0,
       "reasoningEffort": "xhigh",
-      "reasoningBudget": 16384
+      "reasoningBudget": 16384,
+      "mmprojOffload": false
     },
     "files": [
       {

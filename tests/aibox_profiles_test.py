@@ -70,6 +70,10 @@ class Profiles(unittest.TestCase):
                             ("--device", "ROCm0"), ("--fit", "off"), ("--parallel", "1")):
             self.assertEqual(args[args.index(flag) + 1], value, flag)
         self.assertIn("--mmproj", args)
+        self.assertIn("--no-mmproj-offload", args)
+        self.assertNotIn("--no-mmproj-offload", aibox.llama_server_args(self.cfg, "bonsai25-ptq1", vision=False))
+        (self.models / "bonsai27-pq2").mkdir()
+        self.assertNotIn("--no-mmproj-offload", aibox.llama_server_args(self.cfg, "bonsai27-pq2"))
         # An explicit Nix contextSize still wins; None (the Nix default) keeps the profile's value.
         self.assertEqual(aibox.llama_server_args({**self.cfg, "contextSize": 65536}, "bonsai25-ptq1")
                          [args.index("--ctx-size") + 1], "65536")

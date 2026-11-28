@@ -121,6 +121,7 @@ It requests the configuration of the published 16 GB agent test:
 | Reasoning effort / budget | `xhigh` / 16384 |
 | Speculation | `draft-mtp`, up to 3 proposed tokens, minimum probability 0.1 |
 | Sampling | temperature 1.0, top-p 0.95, top-k 20, min-p 0 (model card, thinking mode) |
+| Vision projector | on the CPU (`--no-mmproj-offload`): image encoding is slower, VRAM stays free for the 128K context |
 
 These per-profile values live in the `server` block of `pkgs/aibox/profiles.json`.
 `my.features.local-ai.contextSize` now defaults to `null`, which keeps each

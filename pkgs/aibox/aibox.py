@@ -531,11 +531,11 @@ def server_settings(entry):
     """Per-profile server settings with the defaults of the original profiles."""
     custom = entry.get("server", {})
     unknown = set(custom) - {"contextSize", "specDraftNMax", "specDraftPMin", "minP",
-                             "reasoningEffort", "reasoningBudget"}
+                             "reasoningEffort", "reasoningBudget", "mmprojOffload"}
     if unknown:
         raise ValueError(f"Unknown server settings in profile: {', '.join(sorted(unknown))}")
     return {"contextSize": 16384, "specDraftNMax": 2, "specDraftPMin": 0, "minP": 0.05,
-            "reasoningEffort": None, "reasoningBudget": None, **custom}
+            "reasoningEffort": None, "reasoningBudget": None, "mmprojOffload": True, **custom}
 
 
 def context_size(cfg, entry):
@@ -574,6 +574,9 @@ def llama_server_args(cfg, name, *, vision=True):
         args += ["--reasoning-budget", str(server["reasoningBudget"])]
     if vision:
         args += ["--mmproj", f"/models/{files['projector']['name']}"]
+        if not server["mmprojOffload"]:
+            # Projector and image encoder stay in host RAM, so VRAM goes to weights and context.
+            args += ["--no-mmproj-offload"]
     return args
 
 
