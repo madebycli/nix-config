@@ -956,6 +956,8 @@ def main():
     p.add_argument("--strata", action="store_true", help="Open legacy Strata manager instead")
     p.add_argument("--profile", choices=("qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2", "bonsai25-ptq1"))
     p.add_argument("--text-only", action="store_true", help="Explicitly omit the vision projector")
+    p.add_argument("--context", type=int, metavar="TOKENS",
+                   help="Context for this start only (2048-262144); overrides the profile and Nix default")
     p.add_argument("--long-context", choices=("lc64", "lc128", "lc256", "lc512", "lc256-iq3", "lc256-bonsai"),
                    help="Optional KVMem mode (model pinned by preset); omitted = unchanged 16K Prism path")
     p.add_argument("--allow-experimental", action="store_true")
@@ -965,6 +967,8 @@ def main():
     p.add_argument("--strata", action="store_true")
     p.add_argument("--profile", choices=("qwen27-iq4xs", "qwen27-iq3", "bonsai27-pq2", "bonsai25-ptq1"))
     p.add_argument("--text-only", action="store_true")
+    p.add_argument("--context", type=int, metavar="TOKENS",
+                   help="Context for this start only (2048-262144); overrides the profile and Nix default")
     p.add_argument("--long-context", choices=("lc64", "lc128", "lc256", "lc512", "lc256-iq3", "lc256-bonsai"))
     p.add_argument("--allow-experimental", action="store_true")
     p = sub.add_parser("plan", help="Print the memory plan and checks for a long-context preset; starts nothing")
@@ -1007,6 +1011,8 @@ def main():
     if os.getuid() == 0:
         raise ValueError("Run aibox as your normal user, without sudo")
     cfg = load_config()
+    if getattr(args, "context", None) is not None:
+        cfg = {**cfg, "contextSize": args.context}  # validated by context_size()
     if args.action == "prepare":
         if args.dev:
             prepare_dev(cfg)

@@ -79,6 +79,21 @@ class Profiles(unittest.TestCase):
         self.assertNotIn("community", entry["provenance"].lower())
         self.assertTrue(entry["files"][0]["name"].endswith("-mtp.gguf"))
 
+    def test_context_flag_overrides_the_profile_for_one_start_and_is_validated(self):
+        (self.models / "bonsai25-ptq1").mkdir()
+        for argv, expected in ((["aibox", "ui", "--profile", "bonsai25-ptq1", "--context", "65536"], "65536"),
+                               (["aibox", "start", "--profile", "bonsai25-ptq1", "--context", "98304"], "98304")):
+            with patch("sys.argv", argv), patch.object(aibox, "load_config", return_value=self.cfg), \
+                    patch("os.getuid", return_value=1000), patch.object(aibox, "start_llama") as start:
+                aibox.main()
+            self.assertEqual(aibox.context_size(start.call_args.args[0], aibox.profiles()["bonsai25-ptq1"]),
+                             int(expected))
+        with patch("sys.argv", ["aibox", "ui", "--profile", "bonsai25-ptq1", "--context", "100"]), \
+                patch.object(aibox, "load_config", return_value=self.cfg), patch("os.getuid", return_value=1000), \
+                patch.object(aibox, "start_llama", side_effect=lambda cfg, *a, **k: aibox.llama_server_args(cfg, "bonsai25-ptq1")):
+            with self.assertRaises(ValueError):
+                aibox.main()
+
     def test_unknown_server_setting_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unknown server settings"):
             aibox.server_settings({"server": {"batchSize": 1}})

@@ -127,6 +127,10 @@ These per-profile values live in the `server` block of `pkgs/aibox/profiles.json
 profile's own context (16384 for the other profiles). Setting a number overrides
 it for every profile. A profile with `server` settings never falls back silently.
 
+For one start you can set the context on the command line, without a rebuild:
+`aibox ui --profile bonsai25-ptq1 --context 98304`. `--text-only` drops the
+vision projector (about 0.6 GiB plus its compute buffer) and keeps everything else.
+
 The published test measured 13.4 GiB in use on an RTX 5080 with CUDA under Windows,
 three runs of 100 out of 100 points in 11 to 14 minutes. **The RX 6800 with HIP is
 a different backend: memory use, speed and correctness are unmeasured here.** If
